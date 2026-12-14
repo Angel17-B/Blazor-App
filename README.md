@@ -1,5 +1,4 @@
-<<<<<<< HEAD
-#  Blazor & .NET
+# Blazor & .NET
 
 Sistema de administración de personas desarrollado con C#, Blazor y SQL Server, aplicando arquitectura modular e inyección de dependencias.
 
@@ -55,7 +54,7 @@ Acceder a la ruta `/personas`.
 Angel Gabriel Bahena Escalante
 
 Proyecto desarrollado con fines de aprendizaje y portafolio profesional.
-=======
+
 # Blazor-App
+
 Sistema Escolar desarrollado con Blazor, C#, .NET 10, Entity Framework Core y SQL Server en Docker, utilizando arquitectura modular.
->>>>>>> ee35e73e45bb42e62e3b1fe2bf1e474157a5b5ab
