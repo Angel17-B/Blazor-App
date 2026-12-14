@@ -1,0 +1,374 @@
+@page "/personas"
+
+@using Microsoft.AspNetCore.Components.Web
+@using SistemaEscolar.Features.Personas.Models
+@using SistemaEscolar.Features.Personas.Interfaces
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.JSInterop
+@using static Microsoft.AspNetCore.Components.Web.RenderMode
+
+@rendermode InteractiveServer
+
+@inject IPersonaService PersonaService
+@inject IJSRuntime JS
+
+<PageTitle>Personas</PageTitle>
+
+<div class="container mt-4">
+
+    <h2>Administración de personas</h2>
+
+    @if (!string.IsNullOrEmpty(mensaje))
+    {
+        <div class="alert @tipoAlerta">
+            @mensaje
+        </div>
+    }
+
+    <!-- Formulario de registro y edición -->
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header bg-primary text-white">
+            @(editando ? "Editar persona" : "Registrar persona")
+        </div>
+
+        <div class="card-body">
+
+            <EditForm Model="@persona"
+                      OnValidSubmit="@Guardar"
+                      @key="persona">
+
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+
+                <div class="row g-3">
+
+                    <div class="col-md-4">
+                        <label class="form-label">Nombre</label>
+                        <InputText class="form-control"
+                                   @bind-Value="persona.Nombre" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">Apellido paterno</label>
+                        <InputText class="form-control"
+                                   @bind-Value="persona.Paterno" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">Apellido materno</label>
+                        <InputText class="form-control"
+                                   @bind-Value="persona.Materno" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">Fecha de nacimiento</label>
+                        <InputDate class="form-control"
+                                   @bind-Value="persona.Nacimiento" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">CURP</label>
+                        <InputText class="form-control"
+                                   maxlength="18"
+                                   @bind-Value="persona.Curp" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">Género</label>
+
+                        <InputSelect class="form-select"
+                                     @bind-Value="persona.Genero">
+
+                            <option value="">Seleccionar</option>
+                            <option value="Masculino">Masculino</option>
+                            <option value="Femenino">Femenino</option>
+                            <option value="Otro">Otro</option>
+
+                        </InputSelect>
+                    </div>
+
+                    <div class="col-md-8">
+                        <label class="form-label">Dirección</label>
+                        <InputText class="form-control"
+                                   @bind-Value="persona.Direccion" />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">Teléfono</label>
+                        <InputText class="form-control"
+                                   type="tel"
+                                   @bind-Value="persona.Telefono" />
+                    </div>
+
+                </div>
+
+                <div class="mt-3">
+
+                    <button type="submit"
+                            class="btn btn-success"
+                            disabled="@ocupado">
+
+                        @(editando ? "Actualizar" : "Registrar")
+
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-secondary ms-2"
+                            disabled="@ocupado"
+                            @onclick="Limpiar">
+
+                        Cancelar
+
+                    </button>
+
+                </div>
+
+            </EditForm>
+        </div>
+    </div>
+
+    <!-- Listado de personas -->
+    <div class="card shadow-sm">
+
+        <div class="card-header">
+            Listado de personas
+        </div>
+
+        <div class="card-body">
+
+            <input class="form-control mb-3"
+                   placeholder="Buscar por nombre o CURP..."
+                   @bind="buscar"
+                   @bind:event="oninput" />
+
+            <div class="table-responsive">
+
+                <table class="table table-striped table-hover">
+
+                    <thead class="table-dark">
+                        <tr>
+                            <th>ID</th>
+                            <th>Nombre</th>
+                            <th>Paterno</th>
+                            <th>Materno</th>
+                            <th>Nacimiento</th>
+                            <th>CURP</th>
+                            <th>Género</th>
+                            <th>Dirección</th>
+                            <th>Teléfono</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @foreach (var item in PersonasFiltradas)
+                        {
+                            <tr>
+                                <td>@item.IdPersona</td>
+                                <td>@item.Nombre</td>
+                                <td>@item.Paterno</td>
+                                <td>@item.Materno</td>
+                                <td>@(item.Nacimiento?.ToString("dd/MM/yyyy"))</td>
+                                <td>@item.Curp</td>
+                                <td>@item.Genero</td>
+                                <td>@item.Direccion</td>
+                                <td>@item.Telefono</td>
+
+                                <td>
+                                    <button class="btn btn-warning btn-sm"
+                                            disabled="@ocupado"
+                                            @onclick="() => Editar(item.IdPersona)">
+                                        Editar
+                                    </button>
+
+                                    <button class="btn btn-danger btn-sm"
+                                            disabled="@ocupado"
+                                            @onclick="() => Eliminar(item.IdPersona)">
+                                        Eliminar
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+
+                    </tbody>
+                </table>
+
+                @if (!PersonasFiltradas.Any())
+                {
+                    <p class="text-muted">
+                        No se encontraron personas.
+                    </p>
+                }
+
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+
+    // Modelo utilizado por el formulario.
+    private Persona persona = new();
+
+    // Lista de registros de SQL Server.
+    private List<Persona> personas = new();
+
+    private bool editando = false;
+    private bool ocupado = false;
+
+    private string buscar = "";
+    private string mensaje = "";
+    private string tipoAlerta = "alert-success";
+
+    // Filtramos los registros por nombre o CURP.
+    private IEnumerable<Persona> PersonasFiltradas =>
+        personas.Where(p =>
+            $"{p.Nombre} {p.Paterno} {p.Materno} {p.Curp}"
+            .Contains(buscar, StringComparison.OrdinalIgnoreCase));
+
+    // Se ejecuta al cargar el componente.
+    protected override async Task OnInitializedAsync()
+    {
+        await Ejecutar(CargarPersonas);
+    }
+
+    // Obtener registros de SQL Server.
+    private async Task CargarPersonas()
+    {
+        personas = await PersonaService.ObtenerTodosAsync();
+    }
+
+    // Registrar o actualizar.
+    private async Task Guardar()
+    {
+        await Ejecutar(async () =>
+        {
+            // Validamos que la fecha no sea futura.
+            if (persona.Nacimiento > DateTime.Today)
+            {
+                MostrarMensaje(
+                    "La fecha de nacimiento no puede ser futura.",
+                    true);
+
+                return;
+            }
+
+            persona.Curp = persona.Curp.Trim().ToUpperInvariant();
+
+            if (editando)
+            {
+                var actualizado =
+                    await PersonaService.ActualizarAsync(persona);
+
+                if (!actualizado)
+                {
+                    MostrarMensaje("La persona ya no existe.", true);
+                    return;
+                }
+
+                MostrarMensaje("Persona actualizada correctamente.");
+            }
+            else
+            {
+                await PersonaService.CrearAsync(persona);
+
+                MostrarMensaje("Persona registrada correctamente.");
+            }
+
+            Limpiar();
+
+            await CargarPersonas();
+        });
+    }
+
+    // Cargar una persona en el formulario.
+    private async Task Editar(int id)
+    {
+        await Ejecutar(async () =>
+        {
+            var resultado =
+                await PersonaService.ObtenerPorIdAsync(id);
+
+            if (resultado is not null)
+            {
+                persona = resultado;
+                editando = true;
+            }
+            else
+            {
+                MostrarMensaje("Persona no encontrada.", true);
+            }
+        });
+    }
+
+    // Eliminar una persona con confirmación.
+    private async Task Eliminar(int id)
+    {
+        await Ejecutar(async () =>
+        {
+            bool confirmar = await JS.InvokeAsync<bool>(
+                "confirm",
+                "¿Deseas eliminar esta persona?");
+
+            if (!confirmar)
+                return;
+
+            var eliminado =
+                await PersonaService.EliminarAsync(id);
+
+            if (eliminado)
+            {
+                MostrarMensaje("Persona eliminada correctamente.");
+
+                if (persona.IdPersona == id)
+                    Limpiar();
+            }
+            else
+            {
+                MostrarMensaje("Persona no encontrada.", true);
+            }
+
+            await CargarPersonas();
+        });
+    }
+
+    // Restaurar el formulario.
+    private void Limpiar()
+    {
+        persona = new Persona();
+        editando = false;
+    }
+
+    // Mostrar mensajes de éxito o error.
+    private void MostrarMensaje(string texto, bool error = false)
+    {
+        mensaje = texto;
+        tipoAlerta = error ? "alert-danger" : "alert-success";
+    }
+
+    // Evitar operaciones simultáneas y manejar errores.
+    private async Task Ejecutar(Func<Task> accion)
+    {
+        if (ocupado)
+            return;
+
+        ocupado = true;
+
+        try
+        {
+            await accion();
+        }
+        catch (Exception)
+        {
+            MostrarMensaje(
+                "No se pudo completar la operación. Revisa la conexión y los datos.",
+                true);
+        }
+        finally
+        {
+            ocupado = false;
+        }
+    }
+}

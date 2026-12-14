@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+.DS_Store
+.env
+*.user
+*.suo
+*.bak
+appsettings.Local.json
